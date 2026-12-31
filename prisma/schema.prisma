@@ -1,0 +1,281 @@
+// REHSA — Prisma schema (SQLite for dev; switch provider to "postgresql" + DATABASE_URL for production)
+// All business settings live in the Setting table (database-driven, nothing hardcoded).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/* ============================ Catalogue ============================ */
+
+model Product {
+  id          String   @id @default(cuid())
+  sku         String   @unique
+  name        String
+  slug        String   @unique
+  short       String   @default("")
+  description String   @default("")
+  price       Int // minor currency units are avoided; whole PKR
+  salePrice   Int?
+  stock       Int      @default(0)
+  sold        Int      @default(0)
+
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  collectionId String?
+  collection  Collection? @relation(fields: [collectionId], references: [id], onDelete: SetNull)
+
+  images      String   @default("[]") // JSON array of Media ids or URLs
+  videoUrl    String?
+  variants    String   @default("{}") // JSON { sizes: string[], colors: {name,hex}[] }
+  materials   String   @default("[]") // JSON string[]
+  tags        String   @default("[]") // JSON string[]
+
+  featured    Boolean  @default(false)
+  bestseller  Boolean  @default(false)
+  isNew       Boolean  @default(false)
+  published   Boolean  @default(true)
+
+  seoTitle    String?
+  seoDesc     String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orderItems  OrderItem[]
+  wishlistedBy Wishlist[]
+
+  @@index([categoryId])
+  @@index([collectionId])
+  @@index([published])
+  @@index([bestseller])
+  @@index([isNew])
+}
+
+model Category {
+  id       String  @id @default(cuid())
+  key      String  @unique
+  name     String
+  image    String?
+  products Product[]
+}
+
+model Collection {
+  id       String  @id @default(cuid())
+  key      String  @unique
+  name     String
+  desc     String  @default("")
+  image    String?
+  featured Boolean @default(false)
+  products Product[]
+}
+
+/* ============================ Orders & Customers ============================ */
+
+model Customer {
+  id           String   @id @default(cuid())
+  name         String
+  email        String?  @unique
+  phone        String
+  passwordHash String?
+  addresses    String   @default("[]") // JSON [{label,address,area,city}]
+  status       String   @default("active") // active | blocked
+  notes        String   @default("")
+  totalSpent   Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  orders       Order[]
+  wishlist     Wishlist[]
+
+  @@index([phone])
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  orderNumber String   @unique // RH-YYYYMMDD-XXXX
+  customerId  String?
+  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  // snapshot of delivery details
+  custName    String
+  custPhone   String
+  custEmail   String?
+  address     String
+  city        String
+  area        String
+  postal      String   @default("")
+  notes       String   @default("")
+
+  subtotal    Int
+  couponCode  String?
+  couponDiscount Int   @default(0)
+  advanceDiscount Int  @default(0)
+  shippingFee Int
+  total       Int
+
+  payMethod   String // cod | easypaisa
+  payStatus   String // unpaid | pending-verification | verified | rejected | refunded
+  status      String // pending | confirmed | processing | shipped | delivered | cancelled | returned
+  etaDays     String   @default("")
+
+  proofPath   String?  // stored file name inside UPLOAD_DIR
+  tid         String?  // Easypaisa transaction reference
+
+  items       OrderItem[]
+  events      OrderEvent[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+  @@index([payStatus])
+  @@index([customerId])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  sku       String
+  name      String  // snapshot
+  variant   String  @default("")
+  image     String?
+  unitPrice Int     // snapshot
+  qty       Int
+  lineTotal Int
+}
+
+model OrderEvent {
+  id      String   @id @default(cuid())
+  orderId String
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  t       DateTime @default(now())
+  actor   String // customer | admin:<username> | system
+  action  String
+
+  @@index([orderId])
+}
+
+model Wishlist {
+  id        String @id @default(cuid())
+  customerId String
+  customer  Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+}
+
+/* ============================ Marketing ============================ */
+
+model Coupon {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  type       String // percent | fixed
+  value      Int
+  minOrder   Int      @default(0)
+  expires    DateTime?
+  usageLimit Int?
+  used       Int      @default(0)
+  active     Boolean  @default(true)
+  desc       String   @default("")
+
+  createdAt  DateTime @default(now())
+}
+
+model ShippingZone {
+  id           String  @id @default(cuid())
+  city         String  @unique
+  fee          Int
+  codAvailable Boolean @default(true)
+  days         String  @default("2–3 days")
+  sortOrder    Int     @default(0)
+}
+
+model Subscriber {
+  id      String   @id @default(cuid())
+  email   String   @unique
+  createdAt DateTime @default(now())
+}
+
+model ContactMessage {
+  id      String   @id @default(cuid())
+  name    String
+  contact String
+  message String
+  read    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/* ============================ CMS ============================ */
+
+model Section {
+  key      String  @id // hero, marquee, collections, ...
+  label    String
+  order    Int     @default(0)
+  visible  Boolean @default(true)
+  data     String  @default("{}") // JSON, shape depends on key
+}
+
+model Page {
+  key  String @id // about, faq, shipping, returns, privacy, terms, contact
+  data String @default("{}")
+}
+
+model Faq {
+  id      String @id @default(cuid())
+  q       String
+  a       String
+  order   Int    @default(0)
+}
+
+model Testimonial {
+  id    String @id @default(cuid())
+  text  String
+  who   String
+  stars Int    @default(5)
+  order Int    @default(0)
+}
+
+model Media {
+  id      String   @id @default(cuid())
+  url     String   // external URL or /api/media/<file>
+  alt     String   @default("")
+  group   String   @default("uploads")
+  local   Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/* ============================ System ============================ */
+
+model Setting {
+  key   String @id
+  value String // JSON-encoded value
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  name         String
+  role         String // owner | manager | staff
+  passwordHash String
+  mustChange  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id      String   @id @default(cuid())
+  t       DateTime @default(now())
+  actor   String
+  action  String
+  detail  String   @default("")
+
+  @@index([t])
+}

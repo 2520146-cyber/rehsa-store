@@ -1,0 +1,84 @@
+/* Admin console design (mocha-dark, gold accents) — separate from the storefront system */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { overflow-x: hidden; }
+  /* The storefront root layout also styles <body> (light cream). In the DOM,
+     .admin-root is a div INSIDE body, so ".admin-root body" can never match.
+     Paint the wrapper itself, and cover the body via :has() where supported
+     (all evergreen browsers) so the dark console background is guaranteed. */
+  /* Also set the base text color: unstyled admin text (e.g. table cells) must
+     not inherit the storefront's dark mocha from the shared root layout. */
+  .admin-root { background: #2A1C19; color: #EFE0DB; min-height: 100vh; overflow-x: clip; }
+  body:has(> .admin-root) { background: #2A1C19; overflow-x: clip; }
+}
+
+@layer components {
+  .adm-shell { @apply grid md:grid-cols-[250px_1fr] min-h-screen; }
+.adm-shell > div { @apply min-w-0; }
+  .adm-side {
+    @apply bg-[#33221E] border-r border-blush/[0.08] flex-col sticky top-0 h-screen overflow-y-auto z-30 hidden md:flex;
+  }
+  .adm-side.open { @apply flex fixed inset-y-0 left-0 w-[250px]; }
+  .adm-nav-link {
+    @apply flex items-center gap-3 px-3 py-2.5 mb-0.5 text-[0.82rem] font-light text-blush/75 transition-colors;
+  }
+  .adm-nav-link:hover { @apply bg-blush/[0.06] text-white; }
+  .adm-nav-link.on { @apply bg-mocha text-gold-2 shadow-[inset_3px_0_0_#A98A57]; }
+  .adm-card { @apply bg-[#3A2823] border border-blush/[0.09]; }
+  .adm-input, .adm-select, .adm-textarea {
+    @apply w-full px-3.5 py-2.5 bg-[#2A1C19] border border-blush/[0.14] text-blush font-light text-sm;
+  }
+  .adm-input:focus, .adm-select:focus, .adm-textarea:focus { @apply outline-none border-gold-3; }
+  .adm-btn { @apply inline-flex items-center gap-2 px-5 py-2.5 text-[0.68rem] font-medium tracking-[0.18em] uppercase bg-gold-3 text-white border border-gold-3 transition-colors hover:bg-gold-2 hover:border-gold-2; }
+  /* Ghost/danger variants MUST re-declare the hover background: .adm-btn:hover sets a
+     solid gold fill, which would put gold-2 text on a gold-2 fill (invisible labels). */
+  .adm-btn-ghost { @apply bg-transparent text-blush/80 border-blush/25 hover:border-gold-2 hover:text-gold-2 hover:bg-transparent; }
+  .adm-btn-danger { @apply bg-transparent border-[#DC786E]/50 text-[#DE9C93] hover:bg-[#DC786E]/10 hover:border-[#DC786E]/70; }
+  .adm-btn-sm { @apply px-3.5 py-2 text-[0.6rem] tracking-[0.12em]; }
+  .adm-tbl { @apply w-full border-collapse text-[0.84rem] min-w-[640px]; }
+  .adm-tbl th { @apply text-left px-3.5 py-3 text-[0.6rem] font-medium tracking-[0.2em] uppercase text-blush/45 border-b border-blush/10 whitespace-nowrap; }
+  .adm-tbl td { @apply px-3.5 py-3 border-b border-blush/[0.06] align-middle; }
+  .adm-tbl tbody tr:hover td { @apply bg-blush/[0.03]; }
+  .adm-kv { @apply flex justify-between gap-4 py-2 border-b border-dashed border-blush/10 text-[0.86rem]; }
+  .adm-kv .k { @apply text-blush/50; }
+  .adm-kv .v { @apply text-right; }
+  .adm-field { @apply flex flex-col gap-1.5 mb-4; }
+  .adm-field > label { @apply text-[0.64rem] tracking-[0.18em] uppercase text-blush/55; }
+  .adm-switch { @apply relative inline-block w-[42px] h-[23px] shrink-0; }
+  .adm-switch input { @apply opacity-0 w-0 h-0; }
+  .adm-switch .track { @apply absolute inset-0 bg-blush/15 rounded-full transition-colors cursor-pointer; }
+  .adm-switch .track::before { content: ''; @apply absolute left-[3px] top-[3px] w-[17px] h-[17px] bg-blush rounded-full transition-transform; }
+  .adm-switch input:checked + .track { @apply bg-gold-3; }
+  .adm-switch input:checked + .track::before { @apply translate-x-[19px]; }
+  .adm-check { @apply flex gap-2.5 items-start cursor-pointer text-[0.84rem] font-light leading-snug; }
+  .adm-check input { @apply appearance-none mt-[2px] w-4 h-4 border border-blush/30 bg-[#2A1C19] relative cursor-pointer shrink-0 checked:bg-gold-3 checked:border-gold-3; }
+  .adm-check input:checked::after {
+    content: ''; @apply absolute left-[4.5px] top-[1.5px] w-1 h-2 border-solid border-white border-0 border-r-[1.5px] border-b-[1.5px] rotate-45;
+  }
+  .adm-modal { @apply fixed inset-0 z-[130] grid place-items-center; }
+  .adm-modal .veil { @apply absolute inset-0 bg-[#140C0A]/70; }
+  .adm-modal .abox { @apply relative bg-[#3A2823] border border-blush/10 w-[min(760px,calc(100vw-2rem))] max-h-[calc(100vh-3rem)] overflow-y-auto; }
+  .pill { @apply inline-flex items-center gap-1.5 text-[0.62rem] font-medium tracking-[0.14em] uppercase px-[0.7rem] py-[0.28rem] whitespace-nowrap; }
+  .pill::before { content: ''; @apply w-1.5 h-1.5 rounded-full bg-current; }
+  .pill-pending { @apply bg-gold/15 text-gold-2; }
+  .pill-confirmed, .pill-delivered, .pill-verified { @apply bg-[#8FBF9B]/15 text-[#9CCBA6]; }
+  .pill-processing { @apply bg-taupe/20 text-[#DBAF9F]; }
+  .pill-shipped { @apply bg-[#96AAC8]/15 text-[#A9B9D6]; }
+  .pill-cancelled, .pill-rejected { @apply bg-[#DC786E]/[0.14] text-[#DE9C93]; }
+  .pill-returned, .pill-refunded { @apply bg-[#B4A08C]/15 text-[#C9B6A4]; }
+  .pill-unpaid { @apply bg-white/10 text-white/60; }
+  .pill-pending-verification { @apply bg-gold/15 text-gold-2; }
+  .pill-neutral { @apply bg-white/[0.08] text-white/85; }
+}
+
+/* scrollbar (admin) */
+.admin-root ::-webkit-scrollbar { width: 10px; height: 10px; }
+.admin-root ::-webkit-scrollbar-track { background: #2A1C19; }
+.admin-root ::-webkit-scrollbar-thumb { background: #5E463F; border: 2px solid #2A1C19; }
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-root *, .admin-root *::before, .admin-root *::after { transition-duration: .01ms !important; }
+}
