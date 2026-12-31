@@ -4,12 +4,6 @@ import path from "path";
 import crypto from "crypto";
 import { uploadRoot } from "@/lib/cms";
 
-/* Unified image storage.
-   - On Vercel (BLOB_READ_WRITE_TOKEN set): stores files in Vercel Blob and
-     returns an absolute https URL (works on read-only serverless filesystems).
-   - Locally: stores files on disk under UPLOAD_DIR and returns a relative
-     path served by /api/media and /api/proof. */
-
 export function usingBlob(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 }
@@ -19,21 +13,41 @@ export async function saveImage(
   subdir: "media" | "proofs",
   origName: string
 ): Promise<string> {
-  const fname = `${crypto.randomBytes(16).toString("hex")}${path.extname(origName || "").slice(0, 8) || ".jpg"}`;
+  const ext = path.extname(origName || "").toLowerCase();
+  const safeExt = [".jpg", ".jpeg", ".png", ".webp"].includes(ext)
+    ? ext
+    : ".jpg";
+
+  const fname = `${crypto.randomBytes(16).toString("hex")}${safeExt}`;
 
   if (usingBlob()) {
-    const ext = path.extname(fname).toLowerCase();
-    const contentType = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg";
+    const contentType =
+      safeExt === ".png" ? "image/png" :
+      safeExt === ".webp" ? "image/webp" :
+      "image/jpeg";
+
     const { url } = await put(`${subdir}/${fname}`, buf, {
       access: "public",
       addRandomSuffix: false,
       contentType,
     });
+
     return url;
   }
 
+  // Never write to Vercel's read-only deployment filesystem.
+  if (process.env.VERCEL) {
+    throw new Error(
+      "Vercel Blob is not configured. Set BLOB_READ_WRITE_TOKEN."
+    );
+  }
+
+  // Local development only.
   const dir = path.join(uploadRoot(), subdir);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, fname), buf);
-  return subdir === "media" ? `/api/media/${fname}` : `proofs/${fname}`;
+
+  return subdir === "media"
+    ? `/api/media/${fname}`
+    : `proofs/${fname}`;
 }
